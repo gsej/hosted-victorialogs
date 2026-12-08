@@ -26,7 +26,8 @@ services:
       - -syslog.listenAddr.udp=:514
       # Found with `source:=router`, like the Caddy streams' source values.
       - '-syslog.extraFields.udp={"source":"router"}'
-      - -syslog.streamFields.udp=hostname,app_name
+      # A JSON list: a bare comma would split it across listeners.
+      - '-syslog.streamFields.udp=["hostname","app_name"]'
       - -syslog.useRemoteIP.udp
       # RFC3164 timestamps carry no year or timezone: use the arrival time
       # instead (milliseconds after the event, on the LAN).
