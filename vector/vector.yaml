@@ -1,0 +1,91 @@
+# Vector: relays the UniFi router's syslog into VictoriaLogs.
+# Runs as the `vector` container in docker-compose.yml, which mounts this
+# directory at /etc/vector. The login comes from the same .env as VictoriaLogs
+# (httpAuth_username, httpAuth_password); Vector only substitutes those ${...}
+# references because the compose file sets
+# VECTOR_DANGEROUSLY_ALLOW_ENV_VAR_INTERPOLATION=true.
+#
+# Why a relay: VictoriaLogs' own syslog listener splits CEF into fields but
+# leaves _msg empty ("missing _msg field"). Here the message text goes into _msg,
+# and _time comes from the router's own UTC time.
+
+sources:
+  router_syslog:
+    type: syslog
+    mode: udp
+    # No login: syslog doesn't support one. LAN only (never forward 514).
+    address: 0.0.0.0:514
+
+transforms:
+  router:
+    type: remap
+    inputs:
+      - router_syslog
+    source: |
+      raw = string(.message) ?? ""
+      # UniFi sends "... Dream-Router CEF:0|Ubiquiti|...": the syslog parser
+      # takes "CEF" as the app name and leaves "0|Ubiquiti|..." as the message.
+      # Put the prefix back to parse it.
+      text = raw
+      if .appname == "CEF" && !starts_with(raw, "CEF:") {
+        text = "CEF:" + raw
+      }
+
+      out = {
+        "source": "router",
+        "hostname": .hostname,
+        "app_name": .appname,
+        # Who sent it: anything on the LAN could. The router is 192.168.1.1.
+        "remote_ip": .source_ip,
+        "message": raw,
+        # RFC3164 timestamps carry no year or timezone: arrival time unless
+        # the CEF carries the router's UTC time (below).
+        "timestamp": now()
+      }
+
+      cef, err = parse_cef(text)
+      if err == null {
+        # Same field names as VictoriaLogs' own syslog parser produced, so
+        # older rows and queries still match: cef.name, cef.extension.msg, ...
+        header = ["cefVersion", "deviceVendor", "deviceProduct", "deviceVersion", "deviceEventClassId", "name", "severity"]
+        out.cef = {
+          "version": cef.cefVersion,
+          "device_vendor": cef.deviceVendor,
+          "device_product": cef.deviceProduct,
+          "device_version": cef.deviceVersion,
+          "device_event_class_id": cef.deviceEventClassId,
+          "name": cef.name,
+          "severity": cef.severity,
+          "extension": filter(cef) -> |key, _value| { !includes(header, key) }
+        }
+        # e.g. "Admin accessed UniFi Network using the web. Source IP: ..."
+        out.message = cef.msg || cef.name || raw
+        utc, ts_err = parse_timestamp(string(cef.UNIFIutcTime) ?? "", "%+")
+        if ts_err == null {
+          out.timestamp = utc
+        }
+      }
+
+      . = out
+
+sinks:
+  victorialogs:
+    type: elasticsearch
+    inputs:
+      - router
+    # VictoriaLogs' Elasticsearch-compatible ingest endpoint, over the compose
+    # network.
+    endpoints:
+      - http://victorialogs:9428/insert/elasticsearch/
+    api_version: v8
+    compression: gzip
+    healthcheck:
+      enabled: false
+    auth:
+      strategy: basic
+      user: "${httpAuth_username}"
+      password: "${httpAuth_password}"
+    query:
+      _msg_field: message
+      _time_field: timestamp
+      _stream_fields: hostname,app_name

@@ -11,17 +11,18 @@ steps: `../security/ingress-logging.md`.
 | Host | M900 Proxmox, LXC **111** `hosted-victorialogs-m900` @ **192.168.1.251** |
 | Web UI | `http://192.168.1.251:9428/select/vmui/` (**LAN only**, basic auth) |
 | Ingest / query API | `http://192.168.1.251:9428` (basic auth) |
-| Syslog | UDP `192.168.1.251:514` (**no login**; the UniFi router sends here) |
+| Syslog | UDP `192.168.1.251:514` (**no login**; the UniFi router sends here; relayed by Vector) |
 | Retention | 30 days, and at most 8 GiB on the 10 GB data volume (oldest days dropped first) |
-| Software | VictoriaLogs v1.55.0, in Docker |
+| Software | VictoriaLogs v1.55.0 and Vector 0.63.0, in Docker |
 
 ## Layout
 
 | Path | What |
 |---|---|
 | `infra/` | Terraform (bpg/proxmox, `m900` workspace): the LXC, plus a 10 GB volume for the logs at `/opt/hosted-victorialogs-data/storage` |
-| `ansible/` | Installs Docker, clones this repo, delivers `.env`, starts VictoriaLogs, waits for `/health` and checks the UI refuses anonymous requests |
-| `docker-compose.yml` | The VictoriaLogs container: pinned image, retention, disk cap, port `9428` |
+| `ansible/` | Installs Docker, clones this repo, delivers `.env`, starts VictoriaLogs and Vector, restarts Vector when the repo changed, waits for `/health` and checks the UI refuses anonymous requests |
+| `docker-compose.yml` | The VictoriaLogs container (pinned image, retention, disk cap, port `9428`) and the Vector container (syslog on UDP `514`) |
+| `vector/vector.yaml` | Vector's config: receives the router's syslog, parses the CEF into `cef.*` fields, sets `_msg` and `_time`, sends it on to VictoriaLogs |
 
 ## What sends logs here
 
@@ -29,7 +30,7 @@ steps: `../security/ingress-logging.md`.
 |---|---|---|---|
 | Caddy's access log (every request through the WAN 443 forward) | `caddy-access` | Vector on `.227` | `../hosted-caddy` |
 | Caddy's own log (errors, certificates) | `caddy` | Vector on `.227` | `../hosted-caddy` |
-| UniFi router: IDS/IPS detections, firewall and admin events (CEF, parsed into fields) | `router` | The router's SIEM / Activity Logging setting | `../ubiquiti-network` |
+| UniFi router: IDS/IPS detections, firewall and admin events (CEF, parsed into `cef.*` fields; the event text in `_msg`) | `router` | The router's SIEM / Activity Logging setting, via the Vector container here | `../ubiquiti-network` |
 
 Use `:=` for an exact match: `source:caddy` also matches `caddy-access`.
 
@@ -38,6 +39,10 @@ Use `:=` for an exact match: `source:caddy` also matches `caddy-access`.
 Everything on `:9428` except `/health` needs the basic-auth login: the web UI,
 queries and **log ingestion**. So each log shipper needs the same login. The
 port isn't routed by hosted-caddy, so it's reachable from the LAN only.
+
+Vector, in its own container, receives the router's syslog and sends it on to
+VictoriaLogs with the same login, from the same `.env`. VictoriaLogs' built-in
+syslog listener isn't used: it left `_msg` empty for UniFi's CEF lines.
 
 The syslog port (UDP 514) has **no login**: syslog doesn't support one. Anything
 on the LAN could send lines there, so each line gets a `remote_ip` field: the
@@ -49,7 +54,7 @@ was considered and left out (2026-12-08); revisit with the DMZ/VLAN work.
 | Secret | Where | Used by |
 |---|---|---|
 | Deploy key | `ansible/secrets/deploy_key` (gitignored; `.pub` is committed) | Terraform (injects the public key), Ansible |
-| Basic-auth login | `ansible/secrets/.env` (gitignored; copy `env.sample`) | VictoriaLogs; later, the log shippers |
+| Basic-auth login | `ansible/secrets/.env` (gitignored; copy `env.sample`) | VictoriaLogs, its Vector relay, and the log shippers (e.g. hosted-caddy's Vector) |
 | `TF_VAR_proxmox_m900_password` | `~/.config/homelab/secrets.env` | `infra/` |
 
 The master copy of each is in Dashlane.
@@ -69,6 +74,9 @@ The master copy of each is in Dashlane.
   container.
 - **Searching:** the web UI takes [LogsQL](https://docs.victoriametrics.com/victorialogs/logsql/),
   for example `_time:1h status:>=400`.
+- **Changing the router relay:** edit `vector/vector.yaml`, push and deploy; the
+  playbook restarts Vector when the repo changed. Check it first with
+  `docker run --rm -e VECTOR_DANGEROUSLY_ALLOW_ENV_VAR_INTERPOLATION=true -e httpAuth_username=u -e httpAuth_password=p -v "$PWD/vector:/etc/vector:ro" timberio/vector:0.63.0-debian validate --no-environment`.
 - **Upgrading VictoriaLogs:** change the image tag in `docker-compose.yml`, read the
   [changelog](https://docs.victoriametrics.com/victorialogs/changelog/) for every
   version in between, then push and deploy.

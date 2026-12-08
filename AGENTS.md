@@ -22,6 +22,10 @@ pattern as `../hosted-keycloak`'s `infra/` and `ansible/`.
   the playbook's last check (UI returns 401) catches that.
 - **Keep it LAN only:** don't add a hosted-caddy route for it, and never forward
   :9428 or UDP 514 at the router. UDP 514 (syslog from the router) has no login.
+- **UDP 514 is the `vector` container**, not VictoriaLogs: it relays the router's
+  syslog and sets `_msg` (`vector/vector.yaml`). Keep its image at the same
+  version as `../hosted-caddy`'s Vector. Test changes with `vector test` or
+  `vector validate` in that image before committing.
 - **Keep the disk cap** (`-retention.maxDiskSpaceUsageBytes`) below the data
   volume's size.
 - Applying Terraform or running the playbook needs the user's go-ahead each time,

@@ -19,19 +19,8 @@ services:
       # Read flags from the environment too: the basic-auth login comes from .env
       # as httpAuth_username / httpAuth_password (flag name, dots → underscores).
       - -envflag.enable
-      # Syslog from the UniFi router (its SIEM / Activity Logging setting points
-      # here). Plain UDP: syslog has NO login, so anything on the LAN could send
-      # lines; remote_ip records who did (the router is 192.168.1.1).
-      # VictoriaLogs parses the CEF messages UniFi sends into fields.
-      - -syslog.listenAddr.udp=:514
-      # Found with `source:=router`, like the Caddy streams' source values.
-      - '-syslog.extraFields.udp={"source":"router"}'
-      # A JSON list: a bare comma would split it across listeners.
-      - '-syslog.streamFields.udp=["hostname","app_name"]'
-      - -syslog.useRemoteIP.udp
-      # RFC3164 timestamps carry no year or timezone: use the arrival time
-      # instead (milliseconds after the event, on the LAN).
-      - -syslog.useLocalTimestamp.udp
+      # No syslog listener here: the router's syslog goes through the vector
+      # service below, which sets _msg (VictoriaLogs' own listener left it empty).
     env_file:
       # httpAuth_username, httpAuth_password: delivered by Ansible, on the rootfs.
       - /opt/hosted-victorialogs-data/.env
@@ -42,6 +31,32 @@ services:
       # Web UI (/select/vmui), query API and ingest API. LAN only: not routed by
       # hosted-caddy. Everything except /health needs the basic-auth login.
       - "9428:9428"
-      # Syslog (no login; see above). LAN only, like 9428.
+    restart: always
+
+  # Relays the UniFi router's syslog (its SIEM / Activity Logging setting points
+  # at .251:514) into VictoriaLogs: parses the CEF into cef.* fields, puts the
+  # message text in _msg and the router's UTC time in _time. Config:
+  # vector/vector.yaml. Found with `source:=router`.
+  vector:
+    # Keep pinned, at the same version as hosted-caddy's Vector. Read the
+    # release notes before moving it: https://vector.dev/releases/
+    image: timberio/vector:0.63.0-debian
+    environment:
+      # Vector only substitutes ${httpAuth_*} in its config when this is set.
+      # Safe here: the environment is ours (the .env below).
+      VECTOR_DANGEROUSLY_ALLOW_ENV_VAR_INTERPOLATION: "true"
+    env_file:
+      # The VictoriaLogs login (httpAuth_username, httpAuth_password): ingestion
+      # needs it too.
+      - /opt/hosted-victorialogs-data/.env
+    volumes:
+      # The directory, not the file: a file mount would keep showing the old
+      # file after git replaces it. Ansible restarts vector when the repo changes.
+      - ./vector:/etc/vector:ro
+    ports:
+      # Syslog: plain UDP with NO login, so anything on the LAN could send
+      # lines; remote_ip records who did (the router is 192.168.1.1). LAN only.
       - "514:514/udp"
+    depends_on:
+      - victorialogs
     restart: always

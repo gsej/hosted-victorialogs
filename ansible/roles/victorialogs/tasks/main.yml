@@ -82,6 +82,7 @@
     # exactly, even after history rewrites. Logs and .env live in
     # victorialogs_data_dir.
     force: true
+  register: victorialogs_repo_update
 
 # --- Data + secret ----------------------------------------------------------
 
@@ -101,7 +102,7 @@
 
 # --- Deploy -----------------------------------------------------------------
 
-- name: Start VictoriaLogs
+- name: Start VictoriaLogs and Vector
   community.docker.docker_compose_v2:
     project_src: "{{ victorialogs_dir }}"
     files:
@@ -110,6 +111,29 @@
     # Compose doesn't notice a changed env_file, so recreate when .env changes.
     recreate: "{{ 'always' if victorialogs_env.changed else 'auto' }}"
     state: present
+
+# Compose doesn't notice changes inside vector/ (a bind mount), so restart
+# Vector whenever the repo moved, to load an edited vector.yaml.
+- name: Restart Vector to pick up its config
+  community.docker.docker_compose_v2:
+    project_src: "{{ victorialogs_dir }}"
+    files:
+      - "{{ victorialogs_compose_file }}"
+    services:
+      - vector
+    state: restarted
+  when: victorialogs_repo_update.changed
+
+# Vector exits on a bad config, and restart: always would hide that as a loop.
+- name: Check Vector is running
+  ansible.builtin.command:
+    cmd: docker compose -f {{ victorialogs_compose_file }} ps --status running --services
+    chdir: "{{ victorialogs_dir }}"
+  register: victorialogs_running
+  changed_when: false
+  retries: 5
+  delay: 3
+  until: "'vector' in victorialogs_running.stdout_lines"
 
 # /health is the one endpoint that doesn't need the basic-auth login.
 - name: Wait for VictoriaLogs to be healthy
