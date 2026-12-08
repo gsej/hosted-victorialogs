@@ -1,0 +1,66 @@
+# hosted-victorialogs
+
+A self-hosted [VictoriaLogs](https://docs.victoriametrics.com/victorialogs/) log
+store for the homelab, with a web UI for searching the logs. It's here first to
+show what comes in through the internet-facing Caddy (`hosted-caddy`); the
+router's syslog and the apps' logs are to follow. Why VictoriaLogs, and the
+steps: `../security/ingress-logging.md`.
+
+| | |
+|---|---|
+| Host | M900 Proxmox, LXC **111** `hosted-victorialogs-m900` @ **192.168.1.251** |
+| Web UI | `http://192.168.1.251:9428/select/vmui/` (**LAN only**, basic auth) |
+| Ingest / query API | `http://192.168.1.251:9428` (basic auth) |
+| Retention | 30 days, and at most 8 GiB on the 10 GB data volume (oldest days dropped first) |
+| Software | VictoriaLogs v1.55.0, in Docker |
+
+## Layout
+
+| Path | What |
+|---|---|
+| `infra/` | Terraform (bpg/proxmox, `m900` workspace): the LXC, plus a 10 GB volume for the logs at `/opt/hosted-victorialogs-data/storage` |
+| `ansible/` | Installs Docker, clones this repo, delivers `.env`, starts VictoriaLogs, waits for `/health` and checks the UI refuses anonymous requests |
+| `docker-compose.yml` | The VictoriaLogs container: pinned image, retention, disk cap, port `9428` |
+
+## Access
+
+Everything on `:9428` except `/health` needs the basic-auth login: the web UI,
+queries and **log ingestion**. So each log shipper needs the same login. The
+port isn't routed by hosted-caddy, so it's reachable from the LAN only.
+
+## Secrets
+
+| Secret | Where | Used by |
+|---|---|---|
+| Deploy key | `ansible/secrets/deploy_key` (gitignored; `.pub` is committed) | Terraform (injects the public key), Ansible |
+| Basic-auth login | `ansible/secrets/.env` (gitignored; copy `env.sample`) | VictoriaLogs; later, the log shippers |
+| `TF_VAR_proxmox_m900_password` | `~/.config/homelab/secrets.env` | `infra/` |
+
+The master copy of each is in Dashlane.
+
+## First build
+
+1. `cp ansible/secrets/env.sample ansible/secrets/.env` and set a real password.
+   Save it, and the deploy key, in Dashlane.
+2. `terraform -chdir=infra init`, then `infra/plan-m900.sh` and
+   `infra/apply-m900.sh`: creates the LXC.
+3. Push this repo, then `./deploy.sh`: installs Docker and starts VictoriaLogs.
+4. Open the web UI and log in.
+
+## Day to day
+
+- **Redeploy** (after pushing): `./deploy.sh`. A changed `.env` recreates the
+  container.
+- **Searching:** the web UI takes [LogsQL](https://docs.victoriametrics.com/victorialogs/logsql/),
+  for example `_time:1h status:>=400`.
+- **Upgrading VictoriaLogs:** change the image tag in `docker-compose.yml`, read the
+  [changelog](https://docs.victoriametrics.com/victorialogs/changelog/) for every
+  version in between, then push and deploy.
+- **Retention:** `-retentionPeriod` and `-retention.maxDiskSpaceUsageBytes` in
+  `docker-compose.yml`. Keep the disk cap below the volume size (`data_size_gb`
+  in `infra/`).
+
+## Backups
+
+The data volume has `backup = true`, so the proxmox repo's `backup-full.sh`
+(vzdump) includes the logs.
