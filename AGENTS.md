@@ -20,7 +20,8 @@ pattern as `../hosted-keycloak`'s `infra/` and `ansible/`.
   moving it.
 - **Keep basic auth on.** An empty `httpAuth_username` turns auth off silently;
   the playbook's last check (UI returns 401) catches that.
-- **Keep it LAN only:** don't add a hosted-caddy route for it.
+- **Keep it LAN only:** don't add a hosted-caddy route for it, and never forward
+  :9428 or UDP 514 at the router. UDP 514 (syslog from the router) has no login.
 - **Keep the disk cap** (`-retention.maxDiskSpaceUsageBytes`) below the data
   volume's size.
 - Applying Terraform or running the playbook needs the user's go-ahead each time,

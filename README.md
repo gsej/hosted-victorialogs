@@ -11,6 +11,7 @@ steps: `../security/ingress-logging.md`.
 | Host | M900 Proxmox, LXC **111** `hosted-victorialogs-m900` @ **192.168.1.251** |
 | Web UI | `http://192.168.1.251:9428/select/vmui/` (**LAN only**, basic auth) |
 | Ingest / query API | `http://192.168.1.251:9428` (basic auth) |
+| Syslog | UDP `192.168.1.251:514` (**no login**; the UniFi router sends here) |
 | Retention | 30 days, and at most 8 GiB on the 10 GB data volume (oldest days dropped first) |
 | Software | VictoriaLogs v1.55.0, in Docker |
 
@@ -28,12 +29,20 @@ steps: `../security/ingress-logging.md`.
 |---|---|---|---|
 | Caddy's access log (every request through the WAN 443 forward) | `caddy-access` | Vector on `.227` | `../hosted-caddy` |
 | Caddy's own log (errors, certificates) | `caddy` | Vector on `.227` | `../hosted-caddy` |
+| UniFi router: IDS/IPS detections, firewall and admin events (CEF, parsed into fields) | `router` | The router's SIEM / Activity Logging setting | `../ubiquiti-network` |
+
+Use `:=` for an exact match: `source:caddy` also matches `caddy-access`.
 
 ## Access
 
 Everything on `:9428` except `/health` needs the basic-auth login: the web UI,
 queries and **log ingestion**. So each log shipper needs the same login. The
 port isn't routed by hosted-caddy, so it's reachable from the LAN only.
+
+The syslog port (UDP 514) has **no login**: syslog doesn't support one. Anything
+on the LAN could send lines there, so each line gets a `remote_ip` field: the
+router's are `remote_ip:=192.168.1.1`. A firewall rule allowing only the router
+was considered and left out (2026-12-08); revisit with the DMZ/VLAN work.
 
 ## Secrets
 

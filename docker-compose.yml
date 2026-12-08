@@ -19,6 +19,18 @@ services:
       # Read flags from the environment too: the basic-auth login comes from .env
       # as httpAuth_username / httpAuth_password (flag name, dots → underscores).
       - -envflag.enable
+      # Syslog from the UniFi router (its SIEM / Activity Logging setting points
+      # here). Plain UDP: syslog has NO login, so anything on the LAN could send
+      # lines; remote_ip records who did (the router is 192.168.1.1).
+      # VictoriaLogs parses the CEF messages UniFi sends into fields.
+      - -syslog.listenAddr.udp=:514
+      # Found with `source:=router`, like the Caddy streams' source values.
+      - '-syslog.extraFields.udp={"source":"router"}'
+      - -syslog.streamFields.udp=hostname,app_name
+      - -syslog.useRemoteIP.udp
+      # RFC3164 timestamps carry no year or timezone: use the arrival time
+      # instead (milliseconds after the event, on the LAN).
+      - -syslog.useLocalTimestamp.udp
     env_file:
       # httpAuth_username, httpAuth_password: delivered by Ansible, on the rootfs.
       - /opt/hosted-victorialogs-data/.env
@@ -29,4 +41,6 @@ services:
       # Web UI (/select/vmui), query API and ingest API. LAN only: not routed by
       # hosted-caddy. Everything except /health needs the basic-auth login.
       - "9428:9428"
+      # Syslog (no login; see above). LAN only, like 9428.
+      - "514:514/udp"
     restart: always
