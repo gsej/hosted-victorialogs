@@ -1,0 +1,15 @@
+---
+# Public repo cloned onto the box to deploy from (https = no auth needed).
+victorialogs_repo: https://github.com/gsej/hosted-victorialogs.git
+victorialogs_version: master
+
+# Code (git clone) vs data (log storage + .env) — kept separate.
+victorialogs_dir: /opt/hosted-victorialogs
+victorialogs_data_dir: /opt/hosted-victorialogs-data
+
+# The standalone deployment compose (committed in the repo).
+victorialogs_compose_file: docker-compose.yml
+
+# Source of the secret .env on the CONTROL machine: ansible/secrets/.env
+# (gitignored — copy env.sample there and fill it in).
+victorialogs_env_src: "{{ playbook_dir }}/secrets/.env"

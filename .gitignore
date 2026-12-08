@@ -1,0 +1,14 @@
+# Terraform
+**/.terraform/
+# safety net: an accidental auto-loaded var file (real ones are <env>-terraform.tfvars)
+infra/terraform.tfvars
+infra/*-secrets.tfvars
+# per-workspace state (one dir per environment)
+infra/terraform.tfstate.d/
+*.tfstate
+*.tfstate.*
+crash.log
+crash.*.log
+# saved plans contain secrets — delete them after applying
+*.tfplan
+tfplan*

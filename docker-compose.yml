@@ -1,0 +1,32 @@
+# Deployment compose for the Proxmox LXC.
+#
+# Uses absolute paths to the data/secret location that Ansible provisions on the
+# box (/opt/hosted-victorialogs-data).
+#
+# Run (Ansible does this): docker compose up -d
+services:
+  victorialogs:
+    # Keep pinned. Read the release notes before moving to a newer version:
+    # https://docs.victoriametrics.com/victorialogs/changelog/
+    image: victoriametrics/victoria-logs:v1.55.0
+    command:
+      - -storageDataPath=/storage
+      # Keep 30 days of logs...
+      - -retentionPeriod=30d
+      # ...but drop the oldest days first if the data gets near the 10 GB volume's
+      # size, so a flood of logs can't fill the disk and stop ingestion.
+      - -retention.maxDiskSpaceUsageBytes=8GiB
+      # Read flags from the environment too: the basic-auth login comes from .env
+      # as httpAuth_username / httpAuth_password (flag name, dots → underscores).
+      - -envflag.enable
+    env_file:
+      # httpAuth_username, httpAuth_password: delivered by Ansible, on the rootfs.
+      - /opt/hosted-victorialogs-data/.env
+    volumes:
+      # Dedicated persistent mount (Terraform), included in vzdump backups.
+      - /opt/hosted-victorialogs-data/storage:/storage
+    ports:
+      # Web UI (/select/vmui), query API and ingest API. LAN only: not routed by
+      # hosted-caddy. Everything except /health needs the basic-auth login.
+      - "9428:9428"
+    restart: always
