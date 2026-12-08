@@ -22,6 +22,13 @@ steps: `../security/ingress-logging.md`.
 | `ansible/` | Installs Docker, clones this repo, delivers `.env`, starts VictoriaLogs, waits for `/health` and checks the UI refuses anonymous requests |
 | `docker-compose.yml` | The VictoriaLogs container: pinned image, retention, disk cap, port `9428` |
 
+## What sends logs here
+
+| Source | `source` field | Shipped by | Repo |
+|---|---|---|---|
+| Caddy's access log (every request through the WAN 443 forward) | `caddy-access` | Vector on `.227` | `../hosted-caddy` |
+| Caddy's own log (errors, certificates) | `caddy` | Vector on `.227` | `../hosted-caddy` |
+
 ## Access
 
 Everything on `:9428` except `/health` needs the basic-auth login: the web UI,
