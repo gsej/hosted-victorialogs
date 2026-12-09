@@ -94,7 +94,7 @@ Each script prints its usage with `-h`.
 |---|---|
 | `scripts/vlq '<LogsQL>'` | Runs any [LogsQL](https://docs.victoriametrics.com/victorialogs/logsql/) query; one JSON object per line. The others build on it. |
 | `scripts/app-stalls.sh [window]` | App stalls: bursts where several different requests arrive many times over on one connection within a second, meaning the phone's requests were stuck and then sent all at once. With the idle time before each burst. |
-| `scripts/app-timeline.sh [from] [to]` | Requests to the apps per minute, by host, status, HTTP version and client IP. Client `192.168.1.1` means the request came in via the router's NAT loopback (hairpin). |
+| `scripts/app-timeline.sh [from] [to]` | Requests to the apps per minute, by host, status, HTTP version and client IP. Client `192.168.1.1` means the request came in via the router's NAT loopback (hairpin). Since the router's local DNS records (2026-12-09) home devices show their own IP, so `192.168.1.1` now means a device isn't using the router's DNS (e.g. Private DNS or Chrome secure DNS set to a provider). |
 | `scripts/errors.sh [window]` | Caddy 5xx responses, and warnings and errors from Caddy's own log. |
 
 Windows are a duration (`1h`, `24h`, `7d`) or a time `date -d` understands
