@@ -84,6 +84,23 @@ The master copy of each is in Dashlane.
   `docker-compose.yml`. Keep the disk cap below the volume size (`data_size_gb`
   in `infra/`).
 
+## Querying from the command line
+
+The `scripts/` folder holds ready-made queries. They use the login in
+`ansible/secrets/.env` and need `curl` and `jq`. Times are shown in local time.
+Each script prints its usage with `-h`.
+
+| Script | Shows |
+|---|---|
+| `scripts/vlq '<LogsQL>'` | Runs any [LogsQL](https://docs.victoriametrics.com/victorialogs/logsql/) query; one JSON object per line. The others build on it. |
+| `scripts/app-stalls.sh [window]` | App stalls: bursts where several different requests arrive many times over on one connection within a second, meaning the phone's requests were stuck and then sent all at once. With the idle time before each burst. |
+| `scripts/app-timeline.sh [from] [to]` | Requests to the apps per minute, by host, status, HTTP version and client IP. Client `192.168.1.1` means the request came in via the router's NAT loopback (hairpin). |
+| `scripts/errors.sh [window]` | Caddy 5xx responses, and warnings and errors from Caddy's own log. |
+
+Windows are a duration (`1h`, `24h`, `7d`) or a time `date -d` understands
+(`09:00`, `"yesterday 18:00"`). For example: `scripts/app-stalls.sh 7d`,
+`scripts/app-timeline.sh 09:10 09:20`.
+
 ## Backups
 
 The data volume has `backup = true`, so the proxmox repo's `backup-full.sh`
