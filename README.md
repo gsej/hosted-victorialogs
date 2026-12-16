@@ -9,7 +9,7 @@ steps: `../security/ingress-logging.md`.
 | | |
 |---|---|
 | Host | M900 Proxmox, LXC **111** `hosted-victorialogs-m900` @ **192.168.1.251** |
-| Web UI | `http://192.168.1.251:9428/select/vmui/` (**LAN only**, basic auth) |
+| Web UI | `https://logs.gsej.co.uk/select/vmui/` (**LAN only**, basic auth; HTTPS through hosted-caddy). Also plain `http://192.168.1.251:9428/select/vmui/` |
 | Ingest / query API | `http://192.168.1.251:9428` (basic auth) |
 | Syslog | UDP `192.168.1.251:514` (**no login**; the UniFi router sends here; relayed by Vector) |
 | Retention | 30 days, and at most 8 GiB on the 10 GB data volume (oldest days dropped first) |

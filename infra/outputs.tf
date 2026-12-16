@@ -9,6 +9,6 @@ output "container_ip" {
 }
 
 output "web_ui_url" {
-  description = "VictoriaLogs web UI (LAN only, basic auth)"
-  value       = "http://${local.container_ip}:9428/select/vmui/"
+  description = "VictoriaLogs web UI (LAN only, basic auth; HTTPS through hosted-caddy, plain HTTP at http://<container_ip>:9428/select/vmui/)"
+  value       = "https://logs.gsej.co.uk/select/vmui/"
 }
