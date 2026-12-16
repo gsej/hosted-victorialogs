@@ -96,6 +96,7 @@ Each script prints its usage with `-h`.
 | `scripts/app-stalls.sh [window]` | App stalls: bursts where several different requests arrive many times over on one connection within a second, meaning the phone's requests were stuck and then sent all at once. With the idle time before each burst. |
 | `scripts/app-timeline.sh [from] [to]` | Requests to the apps per minute, by host, status, HTTP version and client IP. Client `192.168.1.1` means the request came in via the router's NAT loopback (hairpin). Since the router's local DNS records (2026-12-09) home devices show their own IP, so `192.168.1.1` now means a device isn't using the router's DNS (e.g. Private DNS or Chrome secure DNS set to a provider). |
 | `scripts/errors.sh [window]` | Caddy 5xx responses, and warnings and errors from Caddy's own log. |
+| `scripts/unauthorized.sh [window]` | Caddy 401 (unauthorised) responses: host, method, URI, client IP and user agent. Default window 48h. |
 
 Windows are a duration (`1h`, `24h`, `7d`) or a time `date -d` understands
 (`09:00`, `"yesterday 18:00"`). For example: `scripts/app-stalls.sh 7d`,
