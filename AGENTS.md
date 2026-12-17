@@ -13,9 +13,8 @@ pattern as `../hosted-keycloak`'s `infra/` and `ansible/`.
 
 ## Rules
 
-- **Never print secret files:** `ansible/secrets/.env`,
-  `ansible/secrets/deploy_key`, `~/.config/homelab/secrets.env`, any Terraform
-  state, or `.env` on the box.
+- **Never print secrets:** values from `secret-tool` (KeePassXC), the `.env` on
+  the box, `~/.config/homelab/secrets.env`, or any Terraform state.
 - **Keep the image pinned** in `docker-compose.yml`; read the changelog before
   moving it.
 - **Keep basic auth on.** An empty `httpAuth_username` turns auth off silently;

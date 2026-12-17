@@ -51,18 +51,37 @@ was considered and left out (2026-12-08); revisit with the DMZ/VLAN work.
 
 ## Secrets
 
-| Secret | Where | Used by |
-|---|---|---|
-| Deploy key | `ansible/secrets/deploy_key` (gitignored; `.pub` is committed) | Terraform (injects the public key), Ansible |
-| Basic-auth login | `ansible/secrets/.env` (gitignored; copy `env.sample`) | VictoriaLogs, its Vector relay, and the log shippers (e.g. hosted-caddy's Vector) |
-| `TF_VAR_proxmox_m900_password` | `~/.config/homelab/secrets.env` | `infra/` |
+No secrets are stored in this repo or as files on the control machine. The scripts
+read them from **KeePassXC** through Secret Service (`secret-tool`), and the SSH deploy
+key comes from KeePassXC's SSH agent. KeePassXC must be unlocked. Setting KeePassXC up
+is covered in the `osinstall` repo: `linux/arch/common/keepassxc.md`.
 
-The master copy of each is in Dashlane.
+| KeePassXC entry (`homelab` group) | What | Used by |
+|---|---|---|
+| `victorialogs.http.password` | Basic-auth password (user `logs`, `victorialogs_http_username`). Shared with the log shippers (hosted-caddy's Vector) and hosted-grafana. | `deploy.sh` → `.env` on the box (VictoriaLogs and its Vector relay); `scripts/vlq` |
+| `hosted-victorialogs.deploy-key` | SSH deploy private key, as an attachment loaded into the agent. The public half is committed as `ansible/secrets/deploy_key.pub`. | Ansible (SSH); Terraform injects the public key |
+| `proxmox-m900.root.password` | Proxmox `root@pam` password | `infra/plan-m900.sh`, `infra/apply-m900.sh` |
+
+To add a Secret Service entry on a new machine (it prompts for the value, input hidden):
+
+```bash
+secret-tool store --label=victorialogs.http.password Title victorialogs.http.password
+secret-tool store --label=proxmox-m900.root.password Title proxmox-m900.root.password
+```
+
+Check one is there without printing it:
+`secret-tool lookup Title victorialogs.http.password >/dev/null && echo found`.
+
+The deploy key is added in the KeePassXC UI: attach the private key to the entry, then on
+its **SSH Agent** tab select that attachment. Check with `ssh-add -l` (`hosted-victorialogs-lxc`).
+
+Changing the password: update the KeePassXC entry, then redeploy this repo and every
+repo that uses it (hosted-caddy, hosted-grafana).
 
 ## First build
 
-1. `cp ansible/secrets/env.sample ansible/secrets/.env` and set a real password.
-   Save it, and the deploy key, in Dashlane.
+1. Create the KeePassXC entries in [Secrets](#secrets): a real password for
+   `victorialogs.http.password`, and the deploy key.
 2. `terraform -chdir=infra init`, then `infra/plan-m900.sh` and
    `infra/apply-m900.sh`: creates the LXC.
 3. Push this repo, then `./deploy.sh`: installs Docker and starts VictoriaLogs.
@@ -70,8 +89,8 @@ The master copy of each is in Dashlane.
 
 ## Day to day
 
-- **Redeploy** (after pushing): `./deploy.sh`. A changed `.env` recreates the
-  container.
+- **Redeploy** (after pushing): `./deploy.sh`. A changed `.env` (e.g. a new password)
+  recreates the containers.
 - **Searching:** the web UI takes [LogsQL](https://docs.victoriametrics.com/victorialogs/logsql/),
   for example `_time:1h status:>=400`.
 - **Changing the router relay:** edit `vector/vector.yaml`, push and deploy; the
@@ -86,8 +105,9 @@ The master copy of each is in Dashlane.
 
 ## Querying from the command line
 
-The `scripts/` folder holds ready-made queries. They use the login in
-`ansible/secrets/.env` and need `curl` and `jq`. Times are shown in local time.
+The `scripts/` folder holds ready-made queries. They read the password from
+KeePassXC (`victorialogs.http.password`; KeePassXC must be unlocked) and need `curl`
+and `jq`. Times are shown in local time.
 Each script prints its usage with `-h`.
 
 | Script | Shows |

@@ -3,22 +3,21 @@
 #
 #   scripts/vlq '_time:1h source:=caddy-access status:>=500'
 #
-# The login comes from ansible/secrets/.env (gitignored). VLOGS_URL overrides the
-# server address. LogsQL: https://docs.victoriametrics.com/victorialogs/logsql/
+# The password comes from KeePassXC (victorialogs.http.password), which must be
+# unlocked; the user is logs. VLOGS_URL overrides the server address.
+# LogsQL: https://docs.victoriametrics.com/victorialogs/logsql/
 set -euo pipefail
 
 if [[ $# -ne 1 || $1 == -h || $1 == --help ]]; then
-  sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'
   exit 2
 fi
 
-repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-env_file="$repo/ansible/secrets/.env"
-[[ -r $env_file ]] || { echo "vlq: no login file at $env_file (copy env.sample)" >&2; exit 1; }
-
-# Read the two keys without sourcing the file.
-user=$(sed -n 's/^httpAuth_username=//p' "$env_file")
-pass=$(sed -n 's/^httpAuth_password=//p' "$env_file")
+user=logs
+if ! pass=$(secret-tool lookup Title victorialogs.http.password) || [[ -z $pass ]]; then
+  echo "vlq: couldn't read victorialogs.http.password from KeePassXC (is it unlocked?)" >&2
+  exit 1
+fi
 url=${VLOGS_URL:-http://192.168.1.251:9428}
 
 curl -sS --fail-with-body -m 60 -K - "$url/select/logsql/query" \

@@ -1,26 +1,15 @@
 ---
-# --- Pre-flight: deploy secrets must exist on the control machine -----------
-# The file is gitignored; a missing one would otherwise fail later with a
-# cryptic "copy: could not find src". Check up front with a clear message.
-- name: Check the deploy secret files exist (control machine)
-  ansible.builtin.stat:
-    path: "{{ item }}"
-  loop:
-    - "{{ victorialogs_env_src }}"
-  delegate_to: localhost
-  register: victorialogs_secret_stat
-
-- name: Fail with guidance if a secret file is missing
+# --- Pre-flight: the password must have been passed in ----------------------
+# deploy.sh reads it from KeePassXC and exports VICTORIALOGS_HTTP_PASSWORD.
+# Running the playbook directly without it would otherwise deliver an empty one.
+- name: Check VICTORIALOGS_HTTP_PASSWORD is set (run via ../deploy.sh)
   ansible.builtin.assert:
-    that: item.stat.exists
+    that: lookup('env', 'VICTORIALOGS_HTTP_PASSWORD') | length > 0
     fail_msg: >-
-      Missing secret file: {{ item.item }}. Copy the matching sample in
-      ansible/secrets/ (env.sample -> .env) and fill in the real values
-      from your password manager.
+      VICTORIALOGS_HTTP_PASSWORD is not set. Deploy with ../deploy.sh, which
+      reads it from KeePassXC (entry victorialogs.http.password). See "Secrets"
+      in README.md.
     quiet: true
-  loop: "{{ victorialogs_secret_stat.results }}"
-  loop_control:
-    label: "{{ item.item }}"
 
 # --- Docker install (official apt repo) -------------------------------------
 
@@ -93,12 +82,15 @@
     state: directory
     mode: "0755"
 
-- name: Deliver the secrets (.env)
+- name: Deliver the basic-auth login (.env)
   ansible.builtin.copy:
-    src: "{{ victorialogs_env_src }}"
+    content: |
+      httpAuth_username={{ victorialogs_http_username }}
+      httpAuth_password={{ lookup('env', 'VICTORIALOGS_HTTP_PASSWORD') }}
     dest: "{{ victorialogs_data_dir }}/.env"
     mode: "0600"
   register: victorialogs_env
+  no_log: true   # keep the password out of the output
 
 # --- Deploy -----------------------------------------------------------------
 
