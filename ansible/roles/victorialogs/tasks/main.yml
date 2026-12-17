@@ -7,7 +7,7 @@
     that: lookup('env', 'VICTORIALOGS_HTTP_PASSWORD') | length > 0
     fail_msg: >-
       VICTORIALOGS_HTTP_PASSWORD is not set. Deploy with ../deploy.sh, which
-      reads it from KeePassXC (entry victorialogs.http.password). See "Secrets"
+      reads it from KeePassXC (entry hosted-victorialogs.logs.password). See "Secrets"
       in README.md.
     quiet: true
 

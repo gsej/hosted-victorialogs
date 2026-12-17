@@ -58,19 +58,19 @@ is covered in the `osinstall` repo: `linux/arch/common/keepassxc.md`.
 
 | KeePassXC entry (`homelab` group) | What | Used by |
 |---|---|---|
-| `victorialogs.http.password` | Basic-auth password (user `logs`, `victorialogs_http_username`). Shared with the log shippers (hosted-caddy's Vector) and hosted-grafana. | `deploy.sh` → `.env` on the box (VictoriaLogs and its Vector relay); `scripts/vlq` |
+| `hosted-victorialogs.logs.password` | Basic-auth password (user `logs`, `victorialogs_http_username`). Shared with the log shippers (hosted-caddy's Vector) and hosted-grafana. | `deploy.sh` → `.env` on the box (VictoriaLogs and its Vector relay); `scripts/vlq` |
 | `hosted-victorialogs.deploy-key` | SSH deploy private key, as an attachment loaded into the agent. The public half is committed as `ansible/secrets/deploy_key.pub`. | Ansible (SSH); Terraform injects the public key |
 | `proxmox-m900.root.password` | Proxmox `root@pam` password | `infra/plan-m900.sh`, `infra/apply-m900.sh` |
 
 To add a Secret Service entry on a new machine (it prompts for the value, input hidden):
 
 ```bash
-secret-tool store --label=victorialogs.http.password Title victorialogs.http.password
+secret-tool store --label=hosted-victorialogs.logs.password Title hosted-victorialogs.logs.password
 secret-tool store --label=proxmox-m900.root.password Title proxmox-m900.root.password
 ```
 
 Check one is there without printing it:
-`secret-tool lookup Title victorialogs.http.password >/dev/null && echo found`.
+`secret-tool lookup Title hosted-victorialogs.logs.password >/dev/null && echo found`.
 
 The deploy key is added in the KeePassXC UI: attach the private key to the entry, then on
 its **SSH Agent** tab select that attachment. Check with `ssh-add -l` (`hosted-victorialogs-lxc`).
@@ -81,7 +81,7 @@ repo that uses it (hosted-caddy, hosted-grafana).
 ## First build
 
 1. Create the KeePassXC entries in [Secrets](#secrets): a real password for
-   `victorialogs.http.password`, and the deploy key.
+   `hosted-victorialogs.logs.password`, and the deploy key.
 2. `terraform -chdir=infra init`, then `infra/plan-m900.sh` and
    `infra/apply-m900.sh`: creates the LXC.
 3. Push this repo, then `./deploy.sh`: installs Docker and starts VictoriaLogs.
@@ -106,7 +106,7 @@ repo that uses it (hosted-caddy, hosted-grafana).
 ## Querying from the command line
 
 The `scripts/` folder holds ready-made queries. They read the password from
-KeePassXC (`victorialogs.http.password`; KeePassXC must be unlocked) and need `curl`
+KeePassXC (`hosted-victorialogs.logs.password`; KeePassXC must be unlocked) and need `curl`
 and `jq`. Times are shown in local time.
 Each script prints its usage with `-h`.
 

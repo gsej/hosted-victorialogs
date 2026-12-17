@@ -12,5 +12,5 @@ victorialogs_compose_file: docker-compose.yml
 
 # Basic-auth login written to the box's .env. Must not be empty: an empty
 # username turns auth off. The password comes from KeePassXC
-# (victorialogs.http.password) via ../deploy.sh as VICTORIALOGS_HTTP_PASSWORD.
+# (hosted-victorialogs.logs.password) via ../deploy.sh as VICTORIALOGS_HTTP_PASSWORD.
 victorialogs_http_username: logs

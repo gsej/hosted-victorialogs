@@ -3,7 +3,7 @@
 #
 #   scripts/vlq '_time:1h source:=caddy-access status:>=500'
 #
-# The password comes from KeePassXC (victorialogs.http.password), which must be
+# The password comes from KeePassXC (hosted-victorialogs.logs.password), which must be
 # unlocked; the user is logs. VLOGS_URL overrides the server address.
 # LogsQL: https://docs.victoriametrics.com/victorialogs/logsql/
 set -euo pipefail
@@ -14,8 +14,8 @@ if [[ $# -ne 1 || $1 == -h || $1 == --help ]]; then
 fi
 
 user=logs
-if ! pass=$(secret-tool lookup Title victorialogs.http.password) || [[ -z $pass ]]; then
-  echo "vlq: couldn't read victorialogs.http.password from KeePassXC (is it unlocked?)" >&2
+if ! pass=$(secret-tool lookup Title hosted-victorialogs.logs.password) || [[ -z $pass ]]; then
+  echo "vlq: couldn't read hosted-victorialogs.logs.password from KeePassXC (is it unlocked?)" >&2
   exit 1
 fi
 url=${VLOGS_URL:-http://192.168.1.251:9428}

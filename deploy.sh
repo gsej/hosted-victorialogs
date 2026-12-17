@@ -13,8 +13,8 @@
 #   and the SSH deploy key from its SSH agent. See "Secrets" in README.md.
 set -euo pipefail
 
-if ! VICTORIALOGS_HTTP_PASSWORD="$(secret-tool lookup Title victorialogs.http.password)" || [[ -z "$VICTORIALOGS_HTTP_PASSWORD" ]]; then
-  echo "Couldn't read victorialogs.http.password from KeePassXC: is it unlocked, and is the entry in the homelab group?" >&2
+if ! VICTORIALOGS_HTTP_PASSWORD="$(secret-tool lookup Title hosted-victorialogs.logs.password)" || [[ -z "$VICTORIALOGS_HTTP_PASSWORD" ]]; then
+  echo "Couldn't read hosted-victorialogs.logs.password from KeePassXC: is it unlocked, and is the entry in the homelab group?" >&2
   exit 1
 fi
 export VICTORIALOGS_HTTP_PASSWORD
